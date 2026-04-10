@@ -1,4 +1,4 @@
-"""
+﻿"""
 ChatGPT 批量自动注册工具 (并发版) - 支持 DuckMail / TempMail.lol / LaMail / CF 自建邮箱
 依赖: pip install curl_cffi
 """
@@ -19,6 +19,7 @@ import traceback
 import secrets
 import hashlib
 import base64
+import importlib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from urllib.parse import urlparse, parse_qs, urlencode
 from dataclasses import dataclass
@@ -2644,12 +2645,13 @@ class ChatGPTRegister:
                     fetch_timeout = min(_mail_reader_fetch_slice_seconds(), remaining)
                     mail_reader_provider = str(os.getenv("MAIL_READER_PROVIDER", "zoho") or "zoho").strip().lower()
                     module_name = {
-                        "qq": "qq_mail_reader",
-                        "zoho": "zoho_mail_reader",
+                        "qq": "firetest.providers.readers.qq_mail_reader",
+                        "zoho": "firetest.providers.readers.zoho_mail_reader",
                     }.get(mail_reader_provider)
                     if not module_name:
                         raise ValueError(f"不支持的 MAIL_READER_PROVIDER: {mail_reader_provider}")
-                    mail_reader = __import__(module_name)
+                    mail_reader = importlib.import_module(module_name)
+                    # mail_reader = __import__(module_name)
                     code = mail_reader.fetch_verification_code_for_recipient(
                         email,
                         poll_timeout_seconds=fetch_timeout,
