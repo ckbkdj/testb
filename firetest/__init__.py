@@ -1,0 +1,1 @@
+"""Firetest application package."""

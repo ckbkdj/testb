@@ -1,0 +1,87 @@
+name: Live Batch Firefox Relay
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_success_count:
+        description: "Target successful accounts"
+        required: true
+        default: "200"
+        type: string
+      recycle_relay_if_full:
+        description: "If the Firefox Relay pool is full, recycle old aliases before creating new ones"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firetest-live-batch-firefox-relay
+  cancel-in-progress: false
+
+jobs:
+  live-batch-firefox-relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TARGET_SUCCESS_COUNT: ${{ inputs.target_success_count }}
+      MAX_BATCH_WORKERS: "2"
+      REGISTRATION_SESSION_MODE: browser
+      PYTHONUNBUFFERED: "1"
+      COMPACT_LOGS: "0"
+      REGISTRATION_DEBUG_LOGS: "1"
+      MAIL_READER_PROVIDER: zoho
+      MAIL_READER_DEBUG: "1"
+      FIREFOX_RELAY_WARMUP_SECONDS: "45"
+      EMAIL_OTP_RESEND_INTERVAL_SECONDS: "15"
+      OAUTH_EMAIL_OTP_FETCH_SLICE_SECONDS: "15"
+      RECYCLE_RELAY_IF_FULL: ${{ inputs.recycle_relay_if_full && 'true' || 'false' }}
+      DEBUG_LOG_FILE: /tmp/live-batch-firefox-relay-debug.log
+      FIREFOX_RELAY_ACCOUNTS_JSON: ${{ secrets.FIREFOX_RELAY_ACCOUNTS_JSON }}
+      FIREFOX_RELAY_SESSION_ID: ${{ secrets.FIREFOX_RELAY_SESSION_ID }}
+      FIREFOX_RELAY_CSRF_TOKEN: ${{ secrets.FIREFOX_RELAY_CSRF_TOKEN }}
+      FIREFOX_RELAY_OUTPUT_FILE: ${{ secrets.FIREFOX_RELAY_OUTPUT_FILE }}
+      FIREFOX_RELAY_API_URL: ${{ secrets.FIREFOX_RELAY_API_URL }}
+      ZOHO_EMAIL: ${{ secrets.ZOHO_EMAIL }}
+      ZOHO_AUTH_CODE: ${{ secrets.ZOHO_AUTH_CODE }}
+      ZOHO_IMAP_SERVER: ${{ secrets.ZOHO_IMAP_SERVER }}
+      ZOHO_IMAP_PORT: ${{ secrets.ZOHO_IMAP_PORT }}
+      MAIL_FOLDER: ${{ secrets.MAIL_FOLDER }}
+      POLL_INTERVAL_SECONDS: ${{ secrets.POLL_INTERVAL_SECONDS }}
+      POLL_TIMEOUT_SECONDS: ${{ secrets.POLL_TIMEOUT_SECONDS }}
+      CPA_UP_URL: ${{ secrets.CPA_UP_URL }}
+      CPA_KEY: ${{ secrets.CPA_KEY }}
+      UPLOAD_API_URL: ${{ secrets.UPLOAD_API_URL }}
+      UPLOAD_API_TOKEN: ${{ secrets.UPLOAD_API_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Install Playwright Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Run Firefox Relay direct batch flow
+        run: uv run python scripts/run_live_batch_firefox_relay.py
+
+      - name: Upload Firefox Relay batch debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-batch-firefox-relay-debug-log
+          path: /tmp/live-batch-firefox-relay-debug.log
+          if-no-files-found: ignore

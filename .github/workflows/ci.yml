@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      MAIL_READER_PROVIDER: zoho
+      EMAIL_OTP_RESEND_INTERVAL_SECONDS: "15"
+      OAUTH_EMAIL_OTP_FETCH_SLICE_SECONDS: "15"
+      FIREFOX_RELAY_ACCOUNTS_JSON: ${{ secrets.FIREFOX_RELAY_ACCOUNTS_JSON }}
+      FIREFOX_RELAY_SESSION_ID: ${{ secrets.FIREFOX_RELAY_SESSION_ID }}
+      FIREFOX_RELAY_CSRF_TOKEN: ${{ secrets.FIREFOX_RELAY_CSRF_TOKEN }}
+      FIREFOX_RELAY_OUTPUT_FILE: ${{ secrets.FIREFOX_RELAY_OUTPUT_FILE }}
+      FIREFOX_RELAY_API_URL: ${{ secrets.FIREFOX_RELAY_API_URL }}
+      ZOHO_EMAIL: ${{ secrets.ZOHO_EMAIL }}
+      ZOHO_AUTH_CODE: ${{ secrets.ZOHO_AUTH_CODE }}
+      ZOHO_IMAP_SERVER: ${{ secrets.ZOHO_IMAP_SERVER }}
+      ZOHO_IMAP_PORT: ${{ secrets.ZOHO_IMAP_PORT }}
+      MAIL_FOLDER: ${{ secrets.MAIL_FOLDER }}
+      POLL_INTERVAL_SECONDS: ${{ secrets.POLL_INTERVAL_SECONDS }}
+      POLL_TIMEOUT_SECONDS: ${{ secrets.POLL_TIMEOUT_SECONDS }}
+      CPA_UP_URL: ${{ secrets.CPA_UP_URL }}
+      CPA_KEY: ${{ secrets.CPA_KEY }}
+      UPLOAD_API_URL: ${{ secrets.UPLOAD_API_URL }}
+      UPLOAD_API_TOKEN: ${{ secrets.UPLOAD_API_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Run full test suite
+        run: uv run python -m unittest discover -s tests -p "test_*.py" -v

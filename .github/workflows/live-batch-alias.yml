@@ -1,0 +1,76 @@
+name: Live Batch Alias
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_success_count:
+        description: "Target successful accounts"
+        required: true
+        default: "200"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firetest-live-batch-alias
+  cancel-in-progress: false
+
+jobs:
+  live-batch-alias:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TARGET_SUCCESS_COUNT: ${{ inputs.target_success_count }}
+      MAX_BATCH_WORKERS: "2"
+      REGISTRATION_SESSION_MODE: browser
+      PYTHONUNBUFFERED: "1"
+      COMPACT_LOGS: "0"
+      REGISTRATION_DEBUG_LOGS: "1"
+      MAIL_READER_PROVIDER: zoho
+      MAIL_READER_DEBUG: "1"
+      EMAIL_OTP_RESEND_INTERVAL_SECONDS: "15"
+      OAUTH_EMAIL_OTP_FETCH_SLICE_SECONDS: "15"
+      DEBUG_LOG_FILE: /tmp/live-batch-alias-debug.log
+      TAG_EMAIL_LIST: ${{ secrets.TAG_EMAIL_LIST }}
+      ZOHO_EMAIL: ${{ secrets.ZOHO_EMAIL }}
+      ZOHO_AUTH_CODE: ${{ secrets.ZOHO_AUTH_CODE }}
+      ZOHO_IMAP_SERVER: ${{ secrets.ZOHO_IMAP_SERVER }}
+      ZOHO_IMAP_PORT: ${{ secrets.ZOHO_IMAP_PORT }}
+      MAIL_FOLDER: ${{ secrets.MAIL_FOLDER }}
+      POLL_INTERVAL_SECONDS: ${{ secrets.POLL_INTERVAL_SECONDS }}
+      POLL_TIMEOUT_SECONDS: ${{ secrets.POLL_TIMEOUT_SECONDS }}
+      CPA_UP_URL: ${{ secrets.CPA_UP_URL }}
+      CPA_KEY: ${{ secrets.CPA_KEY }}
+      UPLOAD_API_URL: ${{ secrets.UPLOAD_API_URL }}
+      UPLOAD_API_TOKEN: ${{ secrets.UPLOAD_API_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Install Playwright Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Run alias direct batch flow
+        run: uv run python scripts/run_live_batch_alias.py
+
+      - name: Upload alias batch debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-batch-alias-debug-log
+          path: /tmp/live-batch-alias-debug.log
+          if-no-files-found: ignore

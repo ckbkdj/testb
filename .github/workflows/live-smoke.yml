@@ -1,0 +1,85 @@
+name: Live Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      recycle_relay_if_full:
+        description: "If the Firefox Relay pool is full, delete one old alias before creating a new one"
+        required: true
+        default: true
+        type: boolean
+      force_duck_fallback:
+        description: "Skip Relay creation and smoke the Duck fallback path directly"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firetest-live-smoke
+  cancel-in-progress: false
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAIL_PROVIDER: duckmail
+      EMAIL_OTP_RESEND_INTERVAL_SECONDS: "15"
+      OAUTH_EMAIL_OTP_FETCH_SLICE_SECONDS: "15"
+      REGISTRATION_SESSION_MODE: browser
+      PYTHONUNBUFFERED: "1"
+      COMPACT_LOGS: "1"
+      DEBUG_LOG_FILE: /tmp/live-smoke-debug.log
+      RECYCLE_RELAY_IF_FULL: ${{ inputs.recycle_relay_if_full }}
+      FORCE_DUCK_FALLBACK: ${{ inputs.force_duck_fallback && 'true' || 'false' }}
+      MAIL_READER_PROVIDER: zoho
+      duck_token_list: ${{ secrets.DUCK_TOKEN_LIST }}
+      FIREFOX_RELAY_ACCOUNTS_JSON: ${{ secrets.FIREFOX_RELAY_ACCOUNTS_JSON }}
+      FIREFOX_RELAY_SESSION_ID: ${{ secrets.FIREFOX_RELAY_SESSION_ID }}
+      FIREFOX_RELAY_CSRF_TOKEN: ${{ secrets.FIREFOX_RELAY_CSRF_TOKEN }}
+      FIREFOX_RELAY_OUTPUT_FILE: ${{ secrets.FIREFOX_RELAY_OUTPUT_FILE }}
+      FIREFOX_RELAY_API_URL: ${{ secrets.FIREFOX_RELAY_API_URL }}
+      ZOHO_EMAIL: ${{ secrets.ZOHO_EMAIL }}
+      ZOHO_AUTH_CODE: ${{ secrets.ZOHO_AUTH_CODE }}
+      ZOHO_IMAP_SERVER: ${{ secrets.ZOHO_IMAP_SERVER }}
+      ZOHO_IMAP_PORT: ${{ secrets.ZOHO_IMAP_PORT }}
+      MAIL_FOLDER: ${{ secrets.MAIL_FOLDER }}
+      POLL_INTERVAL_SECONDS: ${{ secrets.POLL_INTERVAL_SECONDS }}
+      POLL_TIMEOUT_SECONDS: ${{ secrets.POLL_TIMEOUT_SECONDS }}
+      CPA_UP_URL: ${{ secrets.CPA_UP_URL }}
+      CPA_KEY: ${{ secrets.CPA_KEY }}
+      UPLOAD_API_URL: ${{ secrets.UPLOAD_API_URL }}
+      UPLOAD_API_TOKEN: ${{ secrets.UPLOAD_API_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --frozen
+
+      - name: Install Playwright Chromium
+        run: uv run playwright install --with-deps chromium
+
+      - name: Run live smoke flow
+        run: uv run python scripts/run_live_smoke.py
+
+      - name: Upload live smoke debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-smoke-debug-log
+          path: /tmp/live-smoke-debug.log
+          if-no-files-found: ignore

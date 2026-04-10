@@ -1,0 +1,28 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+firefox_relay.txt
+email.txt
+registered_accounts.txt
+ak.txt
+rk.txt
+codex_tokens/
+
+*.log
+*.tmp
+
+# local runtime state
+DuckStore/
+duck_last_seen.txt
+duck_state.json
+duckaddress.txt
+producer_state.json
+
+# local assistant/runtime folders
+.claude/
