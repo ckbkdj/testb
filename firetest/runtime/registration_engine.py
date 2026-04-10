@@ -1,4 +1,4 @@
-import io
+﻿import io
 import os
 import re
 import sys
@@ -43,7 +43,7 @@ _DIAGNOSTIC_REASON_MARKERS = (
     "未能直接获取 token",
     "回退 fresh login",
     "回退浏览器辅助登录",
-    "未获得 login_session",
+    "未获取 login_session",
     "login_session: ❌",
     "login_session: n",
     "浏览器兜底失败",
@@ -74,7 +74,7 @@ REGISTRATION_EMAIL_OTP_TIMEOUT_SECONDS = max(
 # 会把 auth.openai.com 同时打进 Cloudflare challenge，随后在
 # /api/accounts/authorize/continue 统一返回 403（Just a moment...）。
 #
-# 这里串行化的只是“最脆弱的入口阶段”，不是共用 session：
+# 这里串行化的只是“最脆弱的入口阶段”，不是共用 session。
 # - 每个消费者依然会独立创建 ChatGPTRegister / ProtocolRegistrar / HTTP session
 # - 只是不允许多个消费者同时撞步骤0入口
 # 后续注册、收码、OAuth 保持各自独立执行。
@@ -149,7 +149,7 @@ def _score_reason_candidate(line: str) -> int:
         score += 60
     if "authorize/continue" in lowered:
         score += 20
-    if "oauth2/auth 后 login_session" in lowered:
+    if "oauth2/auth 含 login_session" in lowered:
         score -= 35
     if any(fragment in lowered for fragment in _GENERIC_FAILURE_FRAGMENTS):
         score -= 20
@@ -277,7 +277,7 @@ class RegistrationResult:
 
 
 def _token_json_path(email: str) -> str:
-    base_dir = os.path.dirname(os.path.abspath(legacy.__file__))
+    base_dir = str(legacy.PROJECT_ROOT)
     token_dir = legacy.TOKEN_JSON_DIR
     if not os.path.isabs(token_dir):
         token_dir = os.path.join(base_dir, token_dir)
@@ -420,7 +420,7 @@ class RegistrationEngine:
                         set_browser_log_prefix(f"[{account_tag}] ")
                         try:
                             # 步骤0 只预取后续真正稳定复用的 flow。
-                            # username_password_create 交给步骤2现场 fresh HTTP 生成，
+                            # username_password_create 交给步骤2现场 fresh HTTP 生成。
                             # 避免再把注册步骤改回“浏览器预取 token + fallback”链路。
                             browser_tokens = get_all_sentinel_tokens(
                                 flows=[
@@ -478,7 +478,7 @@ class RegistrationEngine:
                 _stage_status("login_session", "login_session", True, "login_session 已获取", "login_session 未获取")
 
             if not login_session_ok:
-                fallback_reason = "邮箱提交失败" if login_session_acquired else "未获得 login_session"
+                fallback_reason = "邮箱提交失败" if login_session_acquired else "未获取 login_session"
                 reason = _extract_stage_failure_reason(login_session_output.getvalue(), fallback_reason)
                 if not login_session_acquired:
                     _stage_status("login_session", "login_session", False, "login_session 已获取", "login_session 未获取", reason)
@@ -500,7 +500,7 @@ class RegistrationEngine:
                 with _capture_stage_output() as registration_output:
                     time.sleep(1)
 
-                    _debug_trace("注册调试", "开始步骤2: 提交注册用户名密码", capture=True)
+                    _debug_trace("注册调试", "开始步骤：提交注册用户名密码", capture=True)
                     register_ok = registrar.step2_register_user(mailbox.email, chatgpt_password)
                     if not register_ok:
                         _debug_trace("注册调试", "步骤2结果: step2_register_user -> False", capture=True)
@@ -509,7 +509,7 @@ class RegistrationEngine:
 
                     time.sleep(1)
 
-                    _debug_trace("注册调试", "开始步骤3: 发送注册验证码", capture=True)
+                    _debug_trace("注册调试", "开始步骤：发送注册验证码", capture=True)
                     registrar.step3_send_otp()
                     _debug_trace("注册调试", "步骤3完成: 已触发验证码发送，开始等待注册验证码邮件", capture=True)
 
@@ -520,11 +520,11 @@ class RegistrationEngine:
                         resend_interval_seconds=EMAIL_OTP_RESEND_INTERVAL_SECONDS,
                     )
                     if not otp_code:
-                        _debug_trace("注册调试", "步骤3结果: 注册验证码等待超时/无邮件", capture=True)
+                        _debug_trace("注册调试", "步骤3结果: 注册验证码等待超时无邮件", capture=True)
                         raise Exception("步骤3 未能获取注册验证码")
                     _debug_trace("注册调试", "步骤3等待结果: 已收到 6 位注册验证码", capture=True)
 
-                    _debug_trace("注册调试", "开始步骤4: 校验注册验证码", capture=True)
+                    _debug_trace("注册调试", "开始步骤：校验注册验证码", capture=True)
                     otp_ok = registrar.step4_validate_otp(otp_code)
                     if not otp_ok:
                         _debug_trace("注册调试", "步骤4结果: step4_validate_otp -> False", capture=True)
@@ -534,7 +534,7 @@ class RegistrationEngine:
                     time.sleep(1)
 
                     first_name, last_name = name.split(" ", 1) if " " in name else (name, "Smith")
-                    _debug_trace("注册调试", "开始步骤5: 提交姓名与生日创建账号", capture=True)
+                    _debug_trace("注册调试", "开始步骤：提交姓名与生日创建账号", capture=True)
                     create_ok = registrar.step5_create_account(first_name, last_name, birthdate)
                     if not create_ok:
                         _debug_trace("注册调试", "步骤5结果: step5_create_account -> False", capture=True)
@@ -655,3 +655,4 @@ class RegistrationEngine:
                 error_message=reason,
                 error_code=_extract_error_code(reason),
             )
+
