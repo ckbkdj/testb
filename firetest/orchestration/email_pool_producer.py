@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import os
 import time
@@ -27,7 +27,7 @@ DUCK_REPEAT_THRESHOLD = int(os.getenv("DUCK_REPEAT_THRESHOLD", "3"))
 
 
 def _log_pool_count(queue_file: Path = QUEUE_FILE) -> None:
-    print(f"[email] 褰撳墠 Email 姹犲唴鏁伴噺锛歿email_count(queue_file=queue_file)}")
+    print(f"[email] 当前 Email 池内数量：{email_count(queue_file=queue_file)}")
 
 
 def _current_source(producer_state_file: Path = PRODUCER_STATE_FILE) -> str:
