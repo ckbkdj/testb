@@ -55,10 +55,10 @@ def _produce_duck_queue_email(
 
     get_duck.remove_duck_addresses([address], address_file=str(duck_pool_file))
     if is_used_duck_email(address, use_list_file=duck_use_list_file):
-        print(f"[duckmail] 涓㈠純宸茬敤鍦板潃: {address}")
+        print(f"[duckmail] 丢弃已用地址: {address}")
         return False
     if _queue_contains(address, queue_file=queue_file):
-        print(f"[duckmail] 涓㈠純闃熷垪閲嶅鍦板潃: {address}")
+        print(f"[duckmail] 丢弃队列重复地址: {address}")
         return False
     return append_email(address, queue_file=queue_file)
 
@@ -77,7 +77,7 @@ def fill_pool_once(
             break
 
         if source != "duck":
-            print(f"[璋冨害] 蹇界暐宸插仠鐢ㄧ殑鐢熶骇婧? {source}锛岀户缁娇鐢?Duck 鐢熶骇鑰?")
+            print(f"[调度] 忽略已停用的生产源 {source}，继续使用 Duck 生产者")
 
         created: bool | None = False
         try:
@@ -87,7 +87,7 @@ def fill_pool_once(
                 duck_use_list_file=duck_use_list_file,
             )
         except get_duck.DuckAddressExhaustedError as exc:
-            print(f"[duckmail] 鐢熶骇鑰呭仠姝? {exc}")
+            print(f"[duckmail] 生产者停止 {exc}")
             mark_duck_exhausted(str(exc), state_file=producer_state_file)
             break
 
