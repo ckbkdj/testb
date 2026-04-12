@@ -40,8 +40,8 @@ class ConsumerStats:
 
 def _log_global_stats(stats: ConsumerStats, queue_file: Path = QUEUE_FILE) -> None:
     succeeded, failed = stats.snapshot()
-    print(f"[email] 褰撳墠 Email 姹犲唴鏁伴噺锛歿email_count(queue_file=queue_file)}")
-    print(f"[account] 宸叉垚鍔燂細{succeeded}  宸插け璐ワ細{failed}")
+    print(f"[email] 当前 Email 池内数量：{email_count(queue_file=queue_file)}")
+    print(f"[account] 已成功：{succeeded}  已失败：{failed}")
 
 
 def _upload_token_json_with_retry(
@@ -49,14 +49,14 @@ def _upload_token_json_with_retry(
     max_attempts: int = CPA_UPLOAD_MAX_ATTEMPTS,
     retry_seconds: float = CPA_UPLOAD_RETRY_SECONDS,
 ) -> tuple[bool, str]:
-    last_reason = "CPA 涓婁紶澶辫触"
+    last_reason = "CPA 上传失败"
     for attempt in range(1, max_attempts + 1):
         with _capture_stage_output() as buffer:
             ok = legacy._upload_token_json(token_json_path)
         if ok:
             return True, ""
         output = buffer.getvalue()
-        last_reason = _extract_stage_failure_reason(output, "CPA 涓婁紶澶辫触")
+        last_reason = _extract_stage_failure_reason(output, "CPA 上传失败")
         if attempt < max_attempts:
             time.sleep(retry_seconds)
     return False, last_reason
@@ -83,7 +83,7 @@ def _finalize_email(
     remove_email(email, queue_file=queue_file)
 
 
-def _normalize_failure_reason(reason: str, fallback: str = "鏈煡閿欒") -> str:
+def _normalize_failure_reason(reason: str, fallback: str = "未知错误") -> str:
     return _extract_stage_failure_reason("", str(reason or fallback))
 
 
@@ -103,7 +103,7 @@ def consume_claimed_email(
 
     stats = stats or ConsumerStats()
     if _is_duck_email(normalized_email) and is_used_duck_email(normalized_email, use_list_file=duck_use_list_file):
-        print(f"[duckmail] 涓㈠純宸茬敤鍦板潃: {normalized_email}")
+        print(f"[duckmail] 丢弃已用地址: {normalized_email}")
         _log_global_stats(stats, queue_file=queue_file)
         return True
 
@@ -120,7 +120,7 @@ def consume_claimed_email(
     tag = active_email.split("@", 1)[0]
 
     if not result.success:
-        print(f"[{tag}]    鉂孋PA 涓婁紶澶辫触:{_normalize_failure_reason(result.error_message, '鍓嶇疆闃舵澶辫触')}")
+        print(f"[{tag}]    ❌CPA 上传失败:{_normalize_failure_reason(result.error_message, '前置阶段失败')}")
         stats.record_failure()
         _finalize_email(active_email, queue_file=queue_file, duck_use_list_file=duck_use_list_file)
         _log_global_stats(stats, queue_file=queue_file)
@@ -132,10 +132,10 @@ def consume_claimed_email(
         retry_seconds=upload_retry_seconds,
     )
     if upload_ok:
-        print(f"[{tag}]    鉁匔PA 涓婁紶鎴愬姛")
+        print(f"[{tag}]    ✅CPA 上传成功")
         stats.record_success()
     else:
-        print(f"[{tag}]    鉂孋PA 涓婁紶澶辫触:{_normalize_failure_reason(upload_reason, 'CPA 涓婁紶澶辫触')}")
+        print(f"[{tag}]    ❌CPA 上传失败:{_normalize_failure_reason(upload_reason, 'CPA 上传失败')}")
         stats.record_failure()
 
     _finalize_email(active_email, queue_file=queue_file, duck_use_list_file=duck_use_list_file)
@@ -178,4 +178,3 @@ consume_next_claimed_email = consume_claimed_email
 
 if __name__ == "__main__":
     main()
-
